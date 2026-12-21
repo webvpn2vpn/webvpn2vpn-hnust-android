@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: '28.2.13676358'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK platform and NDK
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;$NDK_VERSION"
+      - name: Run unit tests
+        working-directory: V2rayNG
+        run: ./gradlew :app:testPlaystoreDebugUnitTest -PABI_FILTERS="arm64-v8a;armeabi-v7a" --no-daemon --console=plain
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK platform and NDK
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;$NDK_VERSION"
+      - name: Build APKs
+        working-directory: V2rayNG
+        run: ./gradlew :app:assemblePlaystoreDebug -PABI_FILTERS="arm64-v8a;armeabi-v7a" --no-daemon --console=plain
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          find V2rayNG/app/build/outputs/apk -name '*.apk' -exec cp {} dist/ \;
+          ls -la dist
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: dist/*.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          name: apks
+      - name: Generate checksums
+        run: cd dist && sha256sum *.apk > SHA256SUMS.txt
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+
+      - name: Notify manifest repo
+        if: env.MANIFEST_TOKEN != ''
+        env:
+          MANIFEST_TOKEN: ${{ secrets.MANIFEST_TOKEN }}
+        run: |
+          curl -sS -X POST \
+            -H "Authorization: Bearer $MANIFEST_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -d '{"event_type":"release-published"}' \
+            https://api.github.com/repos/webvpn2vpn/webvpn2vpn-manifest/dispatches
