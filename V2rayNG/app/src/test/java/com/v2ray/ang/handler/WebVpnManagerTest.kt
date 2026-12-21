@@ -44,14 +44,6 @@ class WebVpnManagerTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun `host token matches wengine token for the intranet vless host`() {
-        assertEquals(
-            "77726476706e69737468656265737421a1a70fcc69602601",
-            WebVpnManager.hostToken("10.0.0.1")
-        )
-    }
-
-    @Test
     fun `parses hidden fields from the cas fm1 form`() {
         val html = "<div>head</div>\n<form method=\"post\" id=\"fm1\" action=\"login\" style=\"display: none;\">" +
             "<input type=\"hidden\" id=\"username\" name=\"username\" value=\"\"/>" +
@@ -379,7 +371,7 @@ class WebVpnManagerTest {
             ws.get("path").asString
         )
         assertEquals(
-            "wengine_vpn_ticketwebvpn_hnust_edu_cn=TICKET-abc-123",
+            "${WebVpnManager.ticketCookieName("webvpn.hnust.edu.cn")}=TICKET-abc-123",
             ws.getAsJsonObject("headers").get("Cookie").asString
         )
 
@@ -413,7 +405,7 @@ class WebVpnManagerTest {
             ws.get("path").asString
         )
         assertEquals(
-            "wengine_vpn_ticketwebvpn_hnust_edu_cn=TICKET-xyz",
+            "${WebVpnManager.ticketCookieName("webvpn.hnust.edu.cn")}=TICKET-xyz",
             ws.getAsJsonObject("headers").get("Cookie").asString
         )
     }

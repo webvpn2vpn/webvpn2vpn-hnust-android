@@ -52,7 +52,8 @@ object WebVpnManager {
     const val HOST_GROUP = "group"
     val DEFAULT_SPLIT_CIDRS: List<String> = listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 
-    private const val COOKIE_NAME = "wengine_vpn_ticketwebvpn_hnust_edu_cn"
+    /** wengine ticket cookie name is mechanically derived: prefix + portal host with dots replaced by underscores. */
+    fun ticketCookieName(portalHost: String): String = "wengine_vpn_ticket" + portalHost.trim().lowercase().replace('.', '_')
     private const val FAKE_FP = "0123456789abcdef0123456789abcdef"
     private const val TOKEN_KEY = "wrdvpnisthebest!"
     const val LEGACY_FIXED_GUID = "e5b1a9f4-7c2d-4e1a-9a1e-9d6e2b8a7c01"
@@ -1029,7 +1030,7 @@ object WebVpnManager {
             val nextUrl = if (next.startsWith("http")) next else portal + next
             client.newCall(getRequest(nextUrl)).execute().use { it.body.string() }
 
-            val ticket = jar.valueOf(COOKIE_NAME)
+            val ticket = jar.valueOf(ticketCookieName(portalHost))
                 ?: throw WebVpnException("登录成功但未取得 WebVPN 会话票据")
             return ticket
         } catch (e: WebVpnException) {
@@ -1108,7 +1109,7 @@ object WebVpnManager {
             add("wsSettings", JsonObject().apply {
                 addProperty("path", path)
                 add("headers", JsonObject().apply {
-                    addProperty("Cookie", "$COOKIE_NAME=$ticket")
+                    addProperty("Cookie", "${ticketCookieName(frontHost)}=$ticket")
                 })
             })
         }
