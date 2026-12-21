@@ -22,12 +22,14 @@ V2rayNG/app/build
 V2rayNG/build
 V2rayNG/local.properties
 
-# Ignore prebuilt native libraries (built from submodules by compile-hevtun.sh / AndroidLibXrayLite)
+# Prebuilt native libraries and AAR are force-added for CI builds:
+#   V2rayNG/app/libs/{libv2ray.aar,arm64-v8a/*.so,armeabi-v7a/*.so}
+#   V2rayNG/gradle/wrapper/gradle-wrapper.jar
+# Do not delete these from git; CI has no submodule build step.
 V2rayNG/app/libs
 
-# Ignore APK and AAR files
+# Ignore generated APKs only
 *.apk
-*.aar
 
 # Ignore signing properties
 signing.properties
